@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kingpin Bowling</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800;900&family=Rajdhani:wght@600;700&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at top, #171d36 0%, #070a16 80%);
+      color: #f4f7ff; font-family: 'Rajdhani', system-ui, sans-serif;
+    }
+    .layout {
+      display: grid; grid-template-columns: 1fr 310px;
+      height: 100%; width: 100%;
+    }
+    .lane-stage {
+      position: relative; height: 100%; width: 100%;
+      display: grid; place-items: center; padding: 14px;
+    }
+    canvas { width: 100%; height: 100%; display: block; border-radius: 16px; }
+    .side {
+      background: rgba(10, 14, 28, 0.9);
+      border-left: 1px solid rgba(255, 184, 0, 0.25);
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto;
+    }
+    h1 {
+      font-family: 'Orbitron', sans-serif; font-size: 1.3rem;
+      letter-spacing: 0.08em; color: #ffb800;
+    }
+    .turn-banner {
+      background: rgba(255, 184, 0, 0.14);
+      border: 1px solid rgba(255, 184, 0, 0.55);
+      border-radius: 12px; padding: 10px 12px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.8rem;
+      text-align: center;
+    }
+    .score-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .score-card.active {
+      border-color: var(--pc, #ffb800);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--pc, #ffb800) 28%, transparent);
+    }
+    .sc-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: 'Orbitron', sans-serif; font-size: 0.82rem;
+    }
+    .frames {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+    }
+    .fbox {
+      background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px; padding: 4px 2px; text-align: center;
+      font-family: 'Orbitron', sans-serif; font-size: 0.65rem;
+    }
+    .fbox .frolls { color: #ffb800; font-size: 0.62rem; }
+    .fbox .ftot { color: #fff; font-weight: 800; margin-top: 2px; }
+    .banner-pop {
+      position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+      font-family: 'Orbitron', sans-serif; font-size: clamp(2.4rem, 6vw, 4.4rem);
+      font-weight: 900; font-style: italic; letter-spacing: 0.08em;
+      color: #ffd447; text-shadow: 0 0 36px rgba(255, 184, 0, 0.9), 0 6px 18px #000;
+      pointer-events: none; animation: pop 0.4s ease;
+    }
+    .hidden { display: none !important; }
+    .btn {
+      appearance: none; border: none; cursor: pointer;
+      font-family: 'Orbitron', sans-serif; font-weight: 800; letter-spacing: 0.08em;
+      padding: 12px 16px; border-radius: 10px; font-size: 0.82rem;
+      background: linear-gradient(135deg, #ffb800, #ff4e2a); color: #070a14;
+    }
+    .btn.sec {
+      background: rgba(255,255,255,0.08); color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .hint { font-size: 0.84rem; color: #90a2cb; line-height: 1.35; margin-top: auto; }
+    .pwr-bar {
+      height: 10px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden;
+    }
+    .pwr-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #39ff14, #ffb800, #ff3b5c);
+    }
+    @keyframes pop {
+      from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+      .side { max-height: 220px; border-left: none; border-top: 1px solid rgba(255,184,0,0.25); }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="lane-stage">
+      <canvas id="c"></canvas>
+      <div id="bannerPop" class="banner-pop hidden">STRIKE!</div>
+    </div>
+
+    <aside class="side">
+      <h1>🎳 KINGPIN</h1>
+      <div id="turnBanner" class="turn-banner">Player 1 • Frame 1</div>
+
+      <div>
+        <div style="font-size:0.7rem;color:#90a2cb;font-family:'Orbitron',sans-serif;margin-bottom:4px;">THROW POWER</div>
+        <div class="pwr-bar"><div id="pwrFill" class="pwr-fill"></div></div>
+      </div>
+
+      <div id="scoreboard" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+      <div id="endActions" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <button id="replayBtn" class="btn" type="button">PLAY AGAIN</button>
+      </div>
+
+      <button id="hubBtn" class="btn sec" type="button">🏠 Back to Hub</button>
+
+      <div class="hint">
+        <strong>Phone:</strong> Aim slider, pick spin &amp; swipe UP to bowl!<br/>
+        <strong>Keyboard:</strong> <code>←/→</code> Aim • <code>Q/E</code> Spin • Hold &amp; release <code>SPACE</code> to throw!
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const el = {
+        bannerPop: document.getElementById('bannerPop'),
+        turnBanner: document.getElementById('turnBanner'),
+        pwrFill: document.getElementById('pwrFill'),
+        scoreboard: document.getElementById('scoreboard'),
+        endActions: document.getElementById('endActions'),
+        replayBtn: document.getElementById('replayBtn'),
+        hubBtn: document.getElementById('hubBtn'),
+      };
+
+      const TOTAL_FRAMES = 5;
+      const LW = 460; // logical lane viewport width
+      const LH = 760; // logical lane viewport height
+      const LANE_LEFT = 100;
+      const LANE_RIGHT = 360;
+      const LANE_MID = (LANE_LEFT + LANE_RIGHT) / 2;
+      const PIN_TOP_Y = 128;
+      const BALL_START_Y = 668;
+      const COLORS = ['#ffb800', '#00f0ff', '#ff2e97', '#39ff14'];
+
+      // ---- Web Audio SFX (Safely Wrapped in try/catch) ----
+      let audioCtx = null;
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            const p = audioCtx.resume();
+            if (p && p.catch) p.catch(() => {});
+          }
+        } catch (_) {}
+      }
+      function tone(f, d, type = 'triangle', vol = 0.12) {
+        try {
+          ensureAudio();
+          if (!audioCtx || audioCtx.state !== 'running') return;
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = type; o.frequency.value = f;
+          g.gain.setValueAtTime(vol, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + d + 0.02);
+        } catch (_) {}
+      }
+      function pinClack() {
+        tone(520 + Math.random() * 260, 0.08, 'square', 0.09);
+        tone(220 + Math.random() * 80, 0.09, 'triangle', 0.1);
+      }
+      function strikeSFX() {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.24, 'triangle', 0.14), i * 85));
+      }
+      function spareSFX() {
+        [440, 587, 784].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.12), i * 80));
+      }
+
+      // ---- Game State ----
+      let players = [{ id: 'kbd', name: 'Player 1', color: COLORS[0], rolls: [], frames: [] }];
+      let currentPIdx = 0;
+      let frameIdx = 0;
+      let ballInFrame = 1; // 1 or 2
+      let phase = 'aiming'; // 'aiming' | 'rolling' | 'settling' | 'gameover'
+      let settleTimer = 0;
+      let bannerTimer = 0;
+
+      let aim = 0;   // -1..1
+      let spin = 0;  // -1, 0, 1
+      let kbdCharging = false;
+      let kbdPower = 0;
+      let chargeDir = 1;
+
+      let ball = { x: LANE_MID, y: BALL_START_Y, vx: 0, vy: 0, r: 17, active: false, spin: 0, gutter: false };
+      let pins = [];
+      let sparks = [];
+      let lastTime = performance.now();
+
+      function notifyHub(payload) {
+        try { window.parent.postMessage({ source: 'game', ...payload }, '*'); } catch (_) {}
+      }
+
+      function setupPins() {
+        pins = [];
+        const spacingX = 46;
+        const spacingY = 38;
+        let id = 0;
+        for (let row = 0; row < 4; row++) {
+          const count = row + 1;
+          const startX = LANE_MID - ((count - 1) * spacingX) / 2;
+          const y = PIN_TOP_Y + (3 - row) * spacingY;
+          for (let col = 0; col < count; col++) {
+            pins.push({
+              id: id++,
+              x: startX + col * spacingX,
+              y, vx: 0, vy: 0, r: 11,
+              down: false, removed: false,
+              angle: 0, vangle: 0,
+            });
+          }
+        }
+      }
+
+      function resetBall() {
+        ball.x = LANE_MID + aim * ((LANE_RIGHT - LANE_LEFT) * 0.42);
+        ball.y = BALL_START_Y;
+        ball.vx = 0; ball.vy = 0;
+        ball.active = false; ball.gutter = false;
+      }
+
+      function initGame(hubPlayers) {
+        const list = (hubPlayers && hubPlayers.length > 0)
+          ? hubPlayers
+          : [{ id: 'kbd', name: 'Player 1', color: COLORS[0] }];
+        players = list.map((p, i) => ({
+          id: p.id,
+          name: p.name || `Player ${i + 1}`,
+          color: p.color || COLORS[i % COLORS.length],
+          frames: Array.from({ length: TOTAL_FRAMES }, () => ({ rolls: [], label: '' })),
+          total: 0,
+        }));
+        currentPIdx = 0;
+        frameIdx = 0;
+        ballInFrame = 1;
+        phase = 'aiming';
+        aim = 0; spin = 0;
+        el.endActions.classList.add('hidden');
+        setupPins();
+        resetBall();
+        renderScoreboard();
+        syncTurnTelemetry();
+      }
+
+      function showBanner(text, color = '#ffd447') {
+        el.bannerPop.textContent = text;
+        el.bannerPop.style.color = color;
+        el.bannerPop.classList.remove('hidden');
+        bannerTimer = 1.6;
+      }
+
+      function burst(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 80 + Math.random() * 190;
+          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3, color, life: 0.45 });
+        }
+      }
+
+      function launchBall(power = 0.85, angleBias = 0) {
+        if (phase !== 'aiming') return;
+        ensureAudio();
+        ball.x = LANE_MID + aim * ((LANE_RIGHT - LANE_LEFT) * 0.42);
+        ball.y = BALL_START_Y;
+        const speed = 560 + Math.max(0.35, Math.min(1, power)) * 420;
+        ball.vx = angleBias * 260;
+        ball.vy = -speed;
+        ball.spin = spin;
+        ball.active = true;
+        ball.gutter = false;
+        phase = 'rolling';
+        settleTimer = 0;
+        el.pwrFill.style.width = `${Math.round(power * 100)}%`;
+        tone(120, 0.25, 'sine', 0.14);
+      }
+
+      function evaluateRoll() {
+        const knockedNow = pins.filter((p) => p.down && !p.removed).length;
+        const standing = pins.filter((p) => !p.down).length;
+        const p = players[currentPIdx];
+        const fr = p.frames[frameIdx];
+
+        fr.rolls.push(knockedNow);
+        pins.forEach((pin) => { if (pin.down) pin.removed = true; });
+
+        if (ballInFrame === 1 && knockedNow === 10) {
+          fr.label = 'STRIKE';
+          showBanner('STRIKE! ✖', '#ffd447');
+          strikeSFX();
+          burst(LANE_MID, PIN_TOP_Y + 40, '#ffd447', 26);
+          notifyHub({ type: 'haptic', playerId: p.id, pattern: [40, 30, 60, 30, 90] });
+          advanceTurn();
+        } else if (ballInFrame === 2) {
+          if (standing === 0) {
+            fr.label = 'SPARE';
+            showBanner('SPARE! /', '#00f0ff');
+            spareSFX();
+            burst(LANE_MID, PIN_TOP_Y + 40, '#00f0ff', 18);
+            notifyHub({ type: 'haptic', playerId: p.id, pattern: [30, 25, 55] });
+          } else if (fr.rolls[0] === 0 && knockedNow === 0) {
+            showBanner('GUTTER!', '#ff3b5c');
+          } else {
+            showBanner(`${fr.rolls[0] + knockedNow} PINS`, '#ffffff');
+          }
+          advanceTurn();
+        } else {
+          // Second roll of same frame
+          if (knockedNow === 0) showBanner('GUTTER!', '#ff3b5c');
+          ballInFrame = 2;
+          phase = 'aiming';
+          resetBall();
+        }
+
+        computeTotals();
+        renderScoreboard();
+        syncTurnTelemetry();
+      }
+
+      function advanceTurn() {
+        ballInFrame = 1;
+        currentPIdx++;
+        if (currentPIdx >= players.length) {
+          currentPIdx = 0;
+          frameIdx++;
+        }
+        if (frameIdx >= TOTAL_FRAMES) {
+          phase = 'gameover';
+          const winner = [...players].sort((a, b) => b.total - a.total)[0];
+          showBanner(`${winner.name} WINS!`, winner.color);
+          el.turnBanner.textContent = `WINNER: ${winner.name} (${winner.total} PTS)`;
+          el.endActions.classList.remove('hidden');
+          strikeSFX();
+          return;
+        }
+        setupPins();
+        resetBall();
+        phase = 'aiming';
+      }
+
+      function computeTotals() {
+        players.forEach((p) => {
+          const all = [];
+          p.frames.forEach((f) => f.rolls.forEach((r) => all.push(r)));
+          let idx = 0;
+          let sum = 0;
+          p.frames.forEach((f) => {
+            if (f.rolls.length === 0) { f.cum = null; return; }
+            if (f.rolls[0] === 10) {
+              sum += 10 + (all[idx + 1] || 0) + (all[idx + 2] || 0);
+              idx += 1;
+            } else if (f.rolls.length >= 2 && f.rolls[0] + f.rolls[1] === 10) {
+              sum += 10 + (all[idx + 2] || 0);
+              idx += 2;
+            } else {
+              sum += (f.rolls[0] || 0) + (f.rolls[1] || 0);
+              idx += f.rolls.length;
+            }
+            f.cum = sum;
+          });
+          p.total = sum;
+        });
+      }
+
+      function renderScoreboard() {
+        const cur = players[currentPIdx];
+        if (phase !== 'gameover') {
+          el.turnBanner.textContent = `${cur.name} • Frame ${frameIdx + 1}/${TOTAL_FRAMES} • Ball ${ballInFrame}`;
+        }
+        el.scoreboard.innerHTML = players.map((p, pi) => {
+          const fHtml = p.frames.map((f) => {
+            let txt = '-';
+            if (f.rolls[0] === 10) txt = 'X';
+            else if (f.rolls.length === 2) txt = (f.rolls[0] + f.rolls[1] === 10) ? `${f.rolls[0]}/` : `${f.rolls[0]}-${f.rolls[1]}`;
+            else if (f.rolls.length === 1) txt = String(f.rolls[0]);
+            return `<div class="fbox"><div class="frolls">${txt}</div><div class="ftot">${f.cum ?? ''}</div></div>`;
+          }).join('');
+          return `
+            <div class="score-card${pi === currentPIdx && phase !== 'gameover' ? ' active' : ''}" style="--pc:${p.color}">
+              <div class="sc-top">
+                <span style="color:${p.color}">● ${p.name}</span>
+                <strong>${p.total}</strong>
+              </div>
+              <div class="frames">${fHtml}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function syncTurnTelemetry() {
+        const activeId = players[currentPIdx] ? players[currentPIdx].id : null;
+        players.forEach((p) => {
+          if (p.id !== 'kbd') {
+            notifyHub({
+              type: 'telemetry',
+              playerId: p.id,
+              data: { isMyTurn: p.id === activeId && phase === 'aiming', turnText: `F${Math.min(TOTAL_FRAMES, frameIdx + 1)} • ${players[currentPIdx].name}` },
+            });
+          }
+        });
+      }
+
+      // ---- Physics Update ----
+      function update(dt) {
+        if (bannerTimer > 0) {
+          bannerTimer -= dt;
+          if (bannerTimer <= 0) el.bannerPop.classList.add('hidden');
+        }
+        sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+
+        // Keyboard charge meter
+        if (kbdCharging && phase === 'aiming') {
+          kbdPower += chargeDir * dt * 1.1;
+          if (kbdPower >= 1) { kbdPower = 1; chargeDir = -1; }
+          if (kbdPower <= 0.25) { kbdPower = 0.25; chargeDir = 1; }
+          el.pwrFill.style.width = `${Math.round(kbdPower * 100)}%`;
+        }
+
+        if (phase === 'aiming') {
+          ball.x = LANE_MID + aim * ((LANE_RIGHT - LANE_LEFT) * 0.42);
+        }
+
+        if (phase === 'rolling' || phase === 'settling') {
+          // Ball physics & hook spin
+          if (ball.active) {
+            if (!ball.gutter) {
+              ball.vx += ball.spin * 260 * dt;
+            }
+            ball.x += ball.vx * dt;
+            ball.y += ball.vy * dt;
+            ball.vy *= Math.pow(0.996, dt * 60);
+
+            // Gutter check
+            if (ball.x < LANE_LEFT + 6 || ball.x > LANE_RIGHT - 6) {
+              if (!ball.gutter) {
+                ball.gutter = true;
+                tone(95, 0.22, 'sawtooth', 0.12);
+              }
+              ball.vx = 0;
+              ball.x = ball.x < LANE_MID ? LANE_LEFT - 14 : LANE_RIGHT + 14;
+            }
+
+            // Ball vs Pins collision
+            pins.forEach((pin) => {
+              if (pin.removed) return;
+              const dx = pin.x - ball.x;
+              const dy = pin.y - ball.y;
+              const d = Math.hypot(dx, dy);
+              const md = pin.r + ball.r;
+              if (d > 0 && d < md) {
+                const nx = dx / d, ny = dy / d;
+                pin.x += nx * (md - d);
+                pin.y += ny * (md - d);
+                pin.vx += nx * 360 + ball.vx * 0.55;
+                pin.vy += ny * 360 + ball.vy * 0.65;
+                pin.vangle = (Math.random() - 0.5) * 18;
+                pin.down = true;
+                ball.vx *= 0.88;
+                ball.vy *= 0.92;
+                pinClack();
+                burst(pin.x, pin.y, '#ffffff', 6);
+              }
+            });
+
+            if (ball.y < 30) {
+              ball.active = false;
+              phase = 'settling';
+            }
+          }
+
+          // Pin physics & chain reactions
+          let movingPins = 0;
+          pins.forEach((pin) => {
+            if (pin.removed) return;
+            pin.x += pin.vx * dt;
+            pin.y += pin.vy * dt;
+            pin.vx *= Math.pow(0.91, dt * 60);
+            pin.vy *= Math.pow(0.91, dt * 60);
+            pin.angle += pin.vangle * dt;
+            pin.vangle *= Math.pow(0.92, dt * 60);
+            if (Math.hypot(pin.vx, pin.vy) > 12) movingPins++;
+          });
+
+          for (let i = 0; i < pins.length; i++) {
+            const a = pins[i];
+            if (a.removed) continue;
+            for (let j = i + 1; j < pins.length; j++) {
+              const b = pins[j];
+              if (b.removed) continue;
+              const dx = b.x - a.x, dy = b.y - a.y;
+              const d = Math.hypot(dx, dy);
+              const md = a.r + b.r;
+              if (d > 0 && d < md) {
+                const nx = dx / d, ny = dy / d;
+                const ov = (md - d) / 2;
+                a.x -= nx * ov; a.y -= ny * ov;
+                b.x += nx * ov; b.y += ny * ov;
+                const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+                const imp = (rvx * nx + rvy * ny) * 0.82;
+                if (imp < 0) {
+                  a.vx += imp * nx; a.vy += imp * ny;
+                  b.vx -= imp * nx; b.vy -= imp * ny;
+                  if (Math.abs(imp) > 35) {
+                    a.down = true; b.down = true;
+                    a.vangle = (Math.random() - 0.5) * 14;
+                    b.vangle = (Math.random() - 0.5) * 14;
+                    pinClack();
+                  }
+                }
+              }
+            }
+          }
+
+          if (!ball.active) {
+            settleTimer += dt;
+            if (settleTimer > 0.9 || (settleTimer > 0.35 && movingPins === 0)) {
+              evaluateRoll();
+            }
+          }
+        }
+      }
+
+      // ---- Render Lane, Pins, Ball & Aim Guide ----
+      function render() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(canvas.clientWidth * dpr);
+        const h = Math.floor(canvas.clientHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+        ctx.save();
+        ctx.fillStyle = '#090d1b';
+        ctx.fillRect(0, 0, w, h);
+
+        const scale = Math.min(w / LW, h / LH);
+        ctx.translate((w - LW * scale) / 2, (h - LH * scale) / 2);
+        ctx.scale(scale, scale);
+
+        // Gutters
+        ctx.fillStyle = '#181c28';
+        ctx.fillRect(LANE_LEFT - 34, 40, 34, LH - 70);
+        ctx.fillRect(LANE_RIGHT, 40, 34, LH - 70);
+
+        // Polished maple lane
+        const wg = ctx.createLinearGradient(LANE_LEFT, 0, LANE_RIGHT, 0);
+        wg.addColorStop(0, '#c28846');
+        wg.addColorStop(0.5, '#e6b26f');
+        wg.addColorStop(1, '#c28846');
+        ctx.fillStyle = wg;
+        ctx.fillRect(LANE_LEFT, 40, LANE_RIGHT - LANE_LEFT, LH - 70);
+
+        // Wood plank lines
+        ctx.strokeStyle = 'rgba(110, 62, 18, 0.22)';
+        ctx.lineWidth = 1;
+        for (let x = LANE_LEFT; x <= LANE_RIGHT; x += 16) {
+          ctx.beginPath(); ctx.moveTo(x, 40); ctx.lineTo(x, LH - 30); ctx.stroke();
+        }
+
+        // Pin deck glow
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.12)';
+        ctx.fillRect(LANE_LEFT, 40, LANE_RIGHT - LANE_LEFT, 230);
+
+        // Foul line
+        ctx.fillStyle = '#ff3b5c';
+        ctx.fillRect(LANE_LEFT, BALL_START_Y - 38, LANE_RIGHT - LANE_LEFT, 5);
+
+        // Lane arrows
+        ctx.fillStyle = 'rgba(50, 28, 8, 0.55)';
+        for (let i = -2; i <= 2; i++) {
+          const ax = LANE_MID + i * 38;
+          const ay = 460 + Math.abs(i) * 14;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay - 16); ctx.lineTo(ax - 7, ay); ctx.lineTo(ax + 7, ay);
+          ctx.closePath(); ctx.fill();
+        }
+
+        // Aim Guide Arrow (during aiming phase)
+        if (phase === 'aiming') {
+          ctx.save();
+          ctx.setLineDash([8, 10]);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ball.x, ball.y - 20);
+          ctx.quadraticCurveTo(ball.x + spin * 48, 360, ball.x + spin * 92, PIN_TOP_Y + 40);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pins
+        pins.forEach((pin) => {
+          if (pin.removed) return;
+          ctx.save();
+          ctx.translate(pin.x, pin.y);
+          ctx.rotate(pin.angle);
+          ctx.globalAlpha = pin.down ? 0.65 : 1;
+          // shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          ctx.beginPath(); ctx.arc(4, 5, pin.r, 0, Math.PI * 2); ctx.fill();
+          // body
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(0, 0, pin.r, 0, Math.PI * 2); ctx.fill();
+          // red collar stripe
+          ctx.strokeStyle = '#e6223e';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, pin.r * 0.62, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        });
+
+        // Bowling Ball
+        if (ball.active || phase === 'aiming') {
+          const pc = players[currentPIdx] ? players[currentPIdx].color : '#ffb800';
+          ctx.save();
+          ctx.translate(ball.x, ball.y);
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.beginPath(); ctx.arc(5, 6, ball.r, 0, Math.PI * 2); ctx.fill();
+          const bg = ctx.createRadialGradient(-5, -5, 2, 0, 0, ball.r);
+          bg.addColorStop(0, '#ffffff');
+          bg.addColorStop(0.28, pc);
+          bg.addColorStop(1, '#111626');
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, Math.PI * 2); ctx.fill();
+          // finger holes
+          ctx.fillStyle = '#090d1b';
+          ctx.beginPath(); ctx.arc(-4, -5, 2.2, 0, Math.PI * 2); ctx.arc(4, -5, 2.2, 0, Math.PI * 2); ctx.arc(0, 1, 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Sparks
+        sparks.forEach((s) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, s.life / 0.45);
+          ctx.fillStyle = s.color;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ---- Hub postMessage Bridge ----
+      window.addEventListener('message', (e) => {
+        const d = e.data;
+        if (!d || d.source !== 'hub') return;
+        if (d.type === 'init') {
+          initGame(d.players);
+        } else if (d.type === 'players') {
+          if (phase === 'aiming' && frameIdx === 0 && ballInFrame === 1) {
+            initGame(d.players);
+          }
+        } else if (d.type === 'input' && d.input) {
+          const cur = players[currentPIdx];
+          if (!cur || (cur.id !== 'kbd' && cur.id !== d.playerId)) return;
+          if (d.input.type === 'aim') {
+            aim = Math.max(-1, Math.min(1, Number(d.input.aim) || 0));
+            spin = Math.max(-1, Math.min(1, Number(d.input.spin) || 0));
+          } else if (d.input.type === 'throw') {
+            aim = Math.max(-1, Math.min(1, Number(d.input.aim) || aim));
+            spin = Math.max(-1, Math.min(1, Number(d.input.spin) || spin));
+            launchBall(Number(d.input.power) || 0.85, Number(d.input.angleBias) || 0);
+          }
+        }
+      });
+
+      // ---- Keyboard Fallback ----
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') aim = Math.max(-1, aim - 0.08);
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') aim = Math.min(1, aim + 0.08);
+        if (e.code === 'KeyQ') spin = Math.max(-1, spin - 1);
+        if (e.code === 'KeyE') spin = Math.min(1, spin + 1);
+        if (e.code === 'Space' && !kbdCharging && phase === 'aiming') {
+          e.preventDefault();
+          kbdCharging = true;
+          kbdPower = 0.3;
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' && kbdCharging) {
+          kbdCharging = false;
+          launchBall(kbdPower, 0);
+        }
+      });
+
+      el.replayBtn.addEventListener('click', () => initGame(players));
+      el.hubBtn.addEventListener('click', () => notifyHub({ type: 'exit' }));
+
+      initGame([]);
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+      notifyHub({ type: 'ready' });
+    })();
+  </script>
+</body>
+</html>

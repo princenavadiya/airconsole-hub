@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARCADE HUB — AirConsole-Style Multi-Game Platform</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+  <script src="games-list.js" defer></script>
+  <script src="hub.js" defer></script>
+</head>
+<body>
+  <div class="hub-shell">
+    <!-- Top Header -->
+    <header class="hub-header">
+      <div class="brand">
+        <div class="brand-mark">AH</div>
+        <span class="brand-name">ARCADE HUB</span>
+      </div>
+      <div class="header-right">
+        <span id="headerRoomChip" class="room-chip">ROOM ----</span>
+        <div class="status-pill">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Waiting for Phone</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Hub Workspace -->
+    <div class="hub-body">
+      <!-- Left Persistent Sidebar (QR + Connected Players) -->
+      <aside class="hub-sidebar">
+        <div style="text-align:center;">
+          <div class="sidebar-section-title" style="justify-content:center;margin-bottom:8px;">
+            SCAN TO CONNECT PHONE
+          </div>
+          <div id="qrBox" class="qr-wrap" aria-label="QR Code to connect controller">
+            <span style="color:#334;font-weight:700;font-size:0.85rem;">Loading QR...</span>
+          </div>
+        </div>
+
+        <div class="room-box">
+          <div class="room-box-label">ROOM CODE</div>
+          <div id="roomCodeText" class="room-box-code">----</div>
+        </div>
+
+        <button id="copyLinkBtn" class="btn btn-secondary" style="width:100%;">
+          Copy Controller Link
+        </button>
+
+        <div class="sidebar-section-title">
+          <span id="playerCountLabel">Players Joined: 0</span>
+          <span style="color:var(--lime);">UNLIMITED</span>
+        </div>
+
+        <div id="playerList" class="player-list"></div>
+
+        <p style="font-size:0.78rem;color:var(--muted);line-height:1.35;margin-top:auto;">
+          Phones stay connected when switching games. No re-scan needed!
+        </p>
+      </aside>
+
+      <!-- Right Store Grid -->
+      <main class="store-panel">
+        <div class="store-toolbar">
+          <div id="filterTabs" class="filter-tabs"></div>
+          <span id="catalogCount" class="catalog-count">0 Games</span>
+        </div>
+
+        <div id="gamesGrid" class="games-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Full-Stage Game Overlay (IFRAME — keeps parent PeerJS alive!) -->
+  <section id="stageOverlay" class="stage-overlay hidden">
+    <div class="stage-topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="stageTitle" class="stage-title">Game</span>
+        <span id="stagePlayersBadge" class="status-pill" style="padding:3px 10px;">
+          <span id="stageDot" class="dot"></span>
+          <span id="stageStatusText">0 Phones</span>
+        </span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button id="exitGameBtn" class="btn btn-danger" type="button">🏠 Exit to Hub</button>
+      </div>
+    </div>
+    <iframe id="gameFrame" title="Active Game" allow="autoplay; fullscreen"></iframe>
+  </section>
+</body>
+</html>

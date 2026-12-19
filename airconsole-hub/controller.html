@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060813" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>ARCADE HUB — Dynamic Controller</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="controller.js" defer></script>
+</head>
+<body class="ctrl-body">
+  <!-- 1. JOIN SCREEN -->
+  <main id="joinView" class="ctrl-join-wrap">
+    <div class="ctrl-join-card">
+      <div class="brand" style="justify-content:center;">
+        <div class="brand-mark">AH</div>
+        <span class="brand-name">ARCADE HUB</span>
+      </div>
+      <p style="text-align:center;color:var(--muted);font-size:0.95rem;margin-top:-6px;">
+        One phone controller for every game!
+      </p>
+
+      <form id="joinForm" autocomplete="off" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label class="ctrl-label" for="roomInput">4-DIGIT ROOM CODE</label>
+          <input id="roomInput" class="ctrl-input code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" required />
+        </div>
+
+        <div>
+          <label class="ctrl-label" for="nameInput">YOUR NAME</label>
+          <input id="nameInput" class="ctrl-input" type="text" maxlength="12" placeholder="Player" required />
+        </div>
+
+        <div id="errBox" class="ctrl-error hidden" role="alert"></div>
+
+        <button id="joinBtn" type="submit" class="btn btn-primary" style="width:100%;padding:15px;">
+          Join Hub
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 2. CONNECTED DYNAMIC CONTROLLER SHELL -->
+  <main id="ctrlView" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+    <!-- Persistent Top Bar (Always shows Home/Exit for P1 during any game!) -->
+    <header class="ctrl-topbar">
+      <div class="ctrl-id">
+        <span class="p-dot"></span>
+        <span id="ctrlName">Player</span>
+        <span id="ctrlHostTag" class="host-pill hidden">P1</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="ctrlTeleText" style="font-family:var(--font-display);font-size:0.72rem;color:var(--cyan);">HUB</span>
+        <button id="homeBtn" type="button" class="btn btn-danger hidden" style="padding:5px 10px;font-size:0.65rem;">
+          🏠 Home
+        </button>
+      </div>
+    </header>
+
+    <!-- Dynamic Layout Mount Point -->
+    <div id="layoutSlot" class="ctrl-layout-slot"></div>
+  </main>
+</body>
+</html>
